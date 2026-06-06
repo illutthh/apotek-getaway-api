@@ -1,0 +1,398 @@
+openapi: 3.0.0
+info:
+  title: Apotek API Gateway
+  description: |
+    Dokumentasi API Gateway untuk Apotek. API ini mengintegrasikan autentikasi JWT, 
+    layanan internal manajemen data obat, dan pemantauan cuaca eksternal via API pihak ketiga.
+    
+    ### Alur Autentikasi:
+    1. Kirim request `POST /login` dengan email dan password.
+    2. Dapatkan token JWT dari response.
+    3. Klik tombol **Authorize** di kanan atas, masukkan token tersebut dengan format: `Bearer <token>`.
+    4. Kirim request ke endpoint lain yang membutuhkan autentikasi.
+  version: 1.0.0
+servers:
+  - url: /api
+    description: Base URL API Gateway relatif terhadap host
+paths:
+  /login:
+    post:
+      summary: Login User
+      description: Masuk ke dalam sistem menggunakan email dan password untuk mendapatkan token JWT.
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: admin@gmail.com
+                  description: Email terdaftar user
+                password:
+                  type: string
+                  format: password
+                  example: password
+                  description: Password user
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Login berhasil
+                  token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  token_type:
+                    type: string
+                    example: bearer
+        '401':
+          description: Kredensial salah (Email atau password tidak cocok)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Kredensial salah. Email atau password tidak cocok.
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Validasi gagal
+                  errors:
+                    type: object
+                    properties:
+                      email:
+                        type: array
+                        items:
+                          type: string
+                          example: The email field is required.
+                      password:
+                        type: array
+                        items:
+                          type: string
+                          example: The password field is required.
+
+  /logout:
+    post:
+      summary: Logout User
+      description: Mengakhiri sesi pengguna saat ini dan membatalkan JWT token yang digunakan.
+      tags:
+        - Authentication
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil logout, token dinonaktifkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Berhasil logout, token telah diinvalidasi.
+        '401':
+          description: Unauthenticated (Token tidak valid atau tidak dikirimkan)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Unauthenticated.
+
+  /gateway/profile:
+    get:
+      summary: Get Profile Info
+      description: Meneruskan request untuk mengambil data profil user yang sedang aktif.
+      tags:
+        - Gateway API
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data profil berhasil dimuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Data profil berhasil dimuat
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: Admin Apotek
+                      email:
+                        type: string
+                        example: admin@gmail.com
+                      role:
+                        type: string
+                        example: admin
+                      created_at:
+                        type: string
+                        format: date-time
+                        example: "2026-06-06T10:00:00.000000Z"
+                      updated_at:
+                        type: string
+                        format: date-time
+                        example: "2026-06-06T10:00:00.000000Z"
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Unauthenticated.
+
+  /gateway/weather-monitor:
+    get:
+      summary: Monitor Cuaca Apotek / Gudang
+      description: Mengakses layanan pihak ketiga (Open-Meteo) secara sinkronus untuk memantau cuaca kota Malang (lokasi gudang utama). Dapat diakses oleh semua role user yang terautentikasi.
+      tags:
+        - Gateway API
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cuaca berhasil diintegrasikan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Gateway berhasil mengintegrasikan API eksternal
+                  lokasi_gudang:
+                    type: string
+                    example: Malang, Indonesia
+                  kondisi_lingkungan:
+                    type: object
+                    properties:
+                      time:
+                        type: string
+                        example: "2026-06-06T17:00"
+                      interval:
+                        type: number
+                        example: 900
+                      temperature:
+                        type: number
+                        example: 24.5
+                      windspeed:
+                        type: number
+                        example: 8.4
+                      winddirection:
+                        type: number
+                        example: 115
+                      weathercode:
+                        type: integer
+                        example: 3
+                      is_day:
+                        type: integer
+                        example: 0
+        '401':
+          description: Unauthenticated
+        '502':
+          description: Gagal terhubung dengan layanan API eksternal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Gagal terhubung dengan layanan API pihak ketiga
+
+  /gateway/medicines:
+    get:
+      summary: List Data Obat
+      description: Meneruskan request untuk mengambil seluruh daftar data obat. Dapat diakses oleh user dengan role `admin` dan `user`.
+      tags:
+        - Gateway API
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar obat berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Daftar data obat berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Medicine'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden (User tidak memiliki role admin atau user)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Access denied. Anda tidak memiliki hak akses untuk operasi ini.
+    post:
+      summary: Tambah Obat Baru
+      description: Menambahkan data obat baru ke database apotek. Hanya dapat diakses oleh user dengan role `admin`.
+      tags:
+        - Gateway API
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - kode_obat
+                - nama_obat
+                - stok
+                - harga
+              properties:
+                kode_obat:
+                  type: string
+                  example: OBT-001
+                  description: Harus unik dalam database.
+                nama_obat:
+                  type: string
+                  minLength: 3
+                  example: Paracetamol 500mg
+                stok:
+                  type: integer
+                  minimum: 0
+                  example: 150
+                harga:
+                  type: integer
+                  minimum: 0
+                  example: 5000
+      responses:
+        '201':
+          description: Obat baru berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Obat baru berhasil ditambahkan ke database
+                  data:
+                    $ref: '#/components/schemas/Medicine'
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden (Hanya untuk Admin)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Access denied. Anda tidak memiliki hak akses untuk operasi ini.
+        '422':
+          description: Validasi pembuatan obat gagal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Validasi pembuatan obat gagal
+                  errors:
+                    type: object
+                    properties:
+                      kode_obat:
+                        type: array
+                        items:
+                          type: string
+                          example: The kode obat has already been taken.
+                      nama_obat:
+                        type: array
+                        items:
+                          type: string
+                          example: The nama obat must be at least 3 characters.
+                      stok:
+                        type: array
+                        items:
+                          type: string
+                          example: The stok must be at least 0.
+                      harga:
+                        type: array
+                        items:
+                          type: string
+                          example: The harga must be at least 0.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Medicine:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kode_obat:
+          type: string
+          example: OBT-001
+        nama_obat:
+          type: string
+          example: Paracetamol 500mg
+        stok:
+          type: integer
+          example: 150
+        harga:
+          type: integer
+          example: 5000
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-06-06T10:00:00.000000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-06-06T10:00:00.000000Z"

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Apotek Gateway Client</title>
+        <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                margin: 30px;
+                background: #f4f6f9;
+            }
+            .box {
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+                margin-bottom: 20px;
+            }
+            pre {
+                background: #272822;
+                color: #f8f8f2;
+                padding: 15px;
+                border-radius: 5px;
+                overflow-x: auto;
+            }
+            button {
+                background: #007bff;
+                color: white;
+                border: none;
+                padding: 10px 15px;
+                border-radius: 4px;
+                cursor: pointer;
+                margin-right: 5px;
+            }
+            button:hover {
+                background: #0056b3;
+            }
+            input {
+                padding: 8px;
+                margin-bottom: 10px;
+                width: 280px;
+                display: block;
+                border: 1px solid #ccc;
+                border-radius: 4px;
+            }
+            label {
+                font-weight: bold;
+                font-size: 14px;
+                display: block;
+                margin-bottom: 4px;
+            }
+            .form-group {
+                margin-bottom: 12px;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Aplikasi Client Apotek - API Gateway</h2>
+
+        <div id="login-box" class="box">
+            <h3>Form Login (Dapatkan Token)</h3>
+            <input
+                type="email"
+                id="email"
+                placeholder="Email (admin@example.com / user@example.com)"
+                value="admin@example.com"
+            />
+            <input
+                type="password"
+                id="password"
+                placeholder="Password"
+                value="secret321"
+            />
+            <button onclick="authLogin()">Kirim Login</button>
+        </div>
+
+        <div id="control-box" class="box" style="display: none">
+            <h3>Aksi Endpoint Gateway Terproteksi</h3>
+            <button onclick="fetchProfile()">Cek Profil (GET Profile)</button>
+            <button onclick="fetchMedicines()">
+                Ambil Daftar Obat (GET Medicines)
+            </button>
+            <button onclick="fetchWeather()">
+                Cek Suhu Gudang (API Pihak Ke-3)
+            </button>
+            <button onclick="authLogout()" style="background: #dc3545">
+                Keluar (Logout)
+            </button>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee" />
+
+            <h3>Form Tambah Obat Baru (Dinamis)</h3>
+            <div class="form-group">
+                <label>Kode Obat:</label>
+                <input
+                    type="text"
+                    id="input-kode"
+                    placeholder="Contoh: OBT999"
+                />
+            </div>
+            <div class="form-group">
+                <label>Nama Obat:</label>
+                <input
+                    type="text"
+                    id="input-nama"
+                    placeholder="Contoh: Bodrex 500mg"
+                />
+            </div>
+            <div class="form-group">
+                <label>Jumlah Stok:</label>
+                <input type="number" id="input-stok" placeholder="Contoh: 50" />
+            </div>
+            <div class="form-group">
+                <label>Harga Obat (Rp):</label>
+                <input
+                    type="number"
+                    id="input-harga"
+                    placeholder="Contoh: 3500"
+                />
+            </div>
+            <button onclick="addMedicine()" style="background: #28a745">
+                Tambah Data Obat (POST Medicines)
+            </button>
+        </div>
+
+        <div class="box">
+            <h3>Respon Server JSON</h3>
+            <pre id="json-response">Silakan login terlebih dahulu...</pre>
+        </div>
+
+        <script>
+            const baseUrl = "http://127.0.0.1:8000/api";
+            let jwtToken = "";
+
+            function renderOutput(status, data) {
+                const outputElement = document.getElementById("json-response");
+                outputElement.innerText =
+                    `[Status: ${status}]\n` + JSON.stringify(data, null, 2);
+            }
+
+            async function authLogin() {
+                const email = document.getElementById("email").value;
+                const password = document.getElementById("password").value;
+                try {
+                    const res = await axios.post(`${baseUrl}/login`, {
+                        email,
+                        password,
+                    });
+                    jwtToken = res.data.token;
+                    document.getElementById("login-box").style.display = "none";
+                    document.getElementById("control-box").style.display =
+                        "block";
+                    renderOutput(res.status, res.data);
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+
+            function getHeaders() {
+                return {
+                    headers: {
+                        Authorization: `Bearer ${jwtToken}`,
+                        Accept: "application/json",
+                    },
+                };
+            }
+
+            async function fetchProfile() {
+                try {
+                    const res = await axios.get(
+                        `${baseUrl}/gateway/profile`,
+                        getHeaders(),
+                    );
+                    renderOutput(res.status, res.data);
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+
+            async function fetchMedicines() {
+                try {
+                    const res = await axios.get(
+                        `${baseUrl}/gateway/medicines`,
+                        getHeaders(),
+                    );
+                    renderOutput(res.status, res.data);
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+
+            // FUNGSI BARU: MENGAMBIL DATA LANGSUNG DARI INPUTAN KAMU
+            async function addMedicine() {
+                const kode = document.getElementById("input-kode").value;
+                const nama = document.getElementById("input-nama").value;
+                const stok = document.getElementById("input-stok").value;
+                const harga = document.getElementById("input-harga").value;
+
+                try {
+                    const res = await axios.post(
+                        `${baseUrl}/gateway/medicines`,
+                        {
+                            kode_obat: kode,
+                            nama_obat: nama,
+                            stok: parseInt(stok),
+                            harga: parseInt(harga),
+                        },
+                        getHeaders(),
+                    );
+
+                    renderOutput(res.status, res.data);
+
+                    // Kosongkan form setelah sukses input data
+                    document.getElementById("input-kode").value = "";
+                    document.getElementById("input-nama").value = "";
+                    document.getElementById("input-stok").value = "";
+                    document.getElementById("input-harga").value = "";
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+
+            async function fetchWeather() {
+                try {
+                    const res = await axios.get(
+                        `${baseUrl}/gateway/weather-monitor`,
+                        getHeaders(),
+                    );
+                    renderOutput(res.status, res.data);
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+
+            async function authLogout() {
+                try {
+                    const res = await axios.post(
+                        `${baseUrl}/logout`,
+                        {},
+                        getHeaders(),
+                    );
+                    jwtToken = "";
+                    document.getElementById("login-box").style.display =
+                        "block";
+                    document.getElementById("control-box").style.display =
+                        "none";
+                    renderOutput(res.status, res.data);
+                } catch (err) {
+                    renderOutput(err.response.status, err.response.data);
+                }
+            }
+        </script>
+    </body>
+</html>
